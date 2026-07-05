@@ -1,42 +1,91 @@
 # @fish-lsp-disable 4004
 function fish_prompt
-    set orange fc9867
-    set yellow ffd866
-    set red ff6188
-    set purple ab9df2
-    set gray 5b595c
-    set fg F2D98C
+    set -l orange DC884C
+    set -l gold eec667
+    set -l terracotta e06c75
+    set -l bronze C98936
+    set -l gray 6b737f
 
-    set_color -o $orange
-    mist_login "%u"
+    # User and host login info
+    set_color $orange
+    mist_login "╭─(%s %u)"
 
-    set_color $fg
-    printf " in "
-
-    set pparts (mist_pwd -n "%s %t%p" %d)
-    set_color $yellow
+    # Current working directory path 
+    set -l pparts (mist_pwd -n " %s %t%p" %d)
+    set_color $gold
     printf "$pparts[1]"
 
+    # Highlighted current folder 
     set_color -o
     printf "$pparts[2]"
 
-    set gparts (mist_git -n %R%r %C %A%B)
+    set -l gparts (mist_git -n %R%r %C " %A%B")
+
+    set_color normal
 
     if test -n "$gparts[1]"
-        set_color $fg
-        printf " at "
+        set_color $gold
+        printf " ~> "
     end
 
-    set_color $red
+    # Reference 
+    set_color $terracotta
     printf $gparts[1]
 
+    # Dirty/Staging indicator 
     set_color $gray
     printf "$gparts[2]"
 
-    set_color $purple
+    # Remote diverge indicator 
+    set_color $bronze
     printf "$gparts[3]"
 
     echo
-    printf "🍁 "
+    set_color $orange
+    printf "╰─🍁 "
     set_color normal
+end
+
+function fish_right_prompt
+    set -l gold eec667
+    set -l gray 6b737f
+    set -l leaf_green 97BE5A
+    set -l maple_red e64848
+    set -l harvest 4A7096
+    set -l sun f39c12
+
+    # Move cursor up
+    echo -e "\e[1A"
+
+    # Status e tempo de execução (só exibe %t se o comando levar > 200ms)
+    set -l raw_status (mist_info "%c")
+    if test "$raw_status" = 0
+        set_color -o $leaf_green
+    else if test "$raw_status" = 127
+        set_color -o $gold
+    else
+        set_color -o $maple_red
+    end
+
+    mist_info -m 200 -s "•󰄬 " -f "•? " -i "•✗ " -e "•✗ [%c]" "%s %t "
+    set_color normal
+
+    # Display da hora
+    set_color $gray
+    mist_date "%H:%m "
+    set_color normal
+
+    switch (mist_date "%I")
+        case PM
+            set_color -o $harvest
+            printf 󰖔
+            set_color normal
+        case AM
+            set_color -o $sun
+            printf 󰖨
+            set_color normal
+    end
+
+    # Move cursor down
+    echo -e "\e[1B"
 end
