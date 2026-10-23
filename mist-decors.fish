@@ -2,6 +2,109 @@
 if status is-interactive
     set -e __mist_clock_cache __mist_timezone
 
+    function __mist_resolve_color
+        set -l args (string replace -ra -- '-f|--foreground' '' $argv | string collect | string replace -ra -- '-b\s*|--background=' 'bg-')
+        for arg in $args
+            switch $arg
+                case -r --reset normal
+                    set -a seq 0
+                case -o --bold
+                    set -a seq 1
+                case --dim
+                    set -a seq 2
+                case -i --italics
+                    set -a seq 3
+                case -u --underline
+                    set -a seq 4
+                case --reverse
+                    set -a seq 7
+                case black
+                    set -a seq 30
+                case red
+                    set -a seq 31
+                case green
+                    set -a seq 32
+                case yellow
+                    set -a seq 33
+                case blue
+                    set -a seq 34
+                case magenta
+                    set -a seq 35
+                case cyan
+                    set -a seq 36
+                case white
+                    set -a seq 37
+                case brblack
+                    set -a seq 90
+                case brred
+                    set -a seq 91
+                case brgreen
+                    set -a seq 92
+                case bryellow
+                    set -a seq 93
+                case brblue
+                    set -a seq 94
+                case brmagenta
+                    set -a seq 95
+                case brcyan
+                    set -a seq 96
+                case brwhite
+                    set -a seq 97
+                case bg-black
+                    set -a seq 40
+                case bg-red
+                    set -a seq 41
+                case bg-green
+                    set -a seq 42
+                case bg-yellow
+                    set -a seq 43
+                case bg-blue
+                    set -a seq 44
+                case bg-magenta
+                    set -a seq 45
+                case bg-cyan
+                    set -a seq 46
+                case bg-white
+                    set -a seq 47
+                case bg-brblack
+                    set -a seq 100
+                case bg-brred
+                    set -a seq 101
+                case bg-brgreen
+                    set -a seq 102
+                case bg-bryellow
+                    set -a seq 103
+                case bg-brblue
+                    set -a seq 104
+                case bg-brmagenta
+                    set -a seq 105
+                case bg-brcyan
+                    set -a seq 106
+                case bg-brwhite
+                    set -a seq 107
+                case '*'
+                    set -l parts (string match -ra -- '[A-Fa-f0-9]{2}' $arg)
+                    if test (count $parts) = 3
+                        set -l red (math 0x$parts[1])
+                        set -l green (math 0x$parts[2])
+                        set -l blur (math 0x$parts[3])
+                        set -a seq '38;2' $red $green $blue
+                    end
+            end
+        end
+        echo -n "\\e["(string join ';' $seq)"m"
+    end
+
+    function __mist_setup_colors
+        set -g __mist_h_cmd (__mist_resolve_color $fish_color_command)
+        set -g __mist_h_opt (__mist_resolve_color $fish_color_cwd)
+        set -g __mist_h_spec (__mist_resolve_color $fish_color_cwd_root)
+        set -g __mist_h_hdr (__mist_resolve_color $fish_color_history_current)
+        set -g __mist_h_rst (__mist_resolve_color $fish_color_normal)
+    end
+
+    __mist_setup_colors
+
     function mist_info
         set -l options h/help n/newline m/min-time= s/success= f/not-found= i/incorrect= e/error=
         argparse $options -- $argv
@@ -9,22 +112,22 @@ if status is-interactive
 
         if set -q _flag_h
             printf "%b\n" \
-                "Usage: \e[1;33mmist_info\e[0m [OPTIONS] [FORMAT]" \
+                "Usage: "$__mist_h_cmd"mist_info"$__mist_h_rst" [OPTIONS] [FORMAT]" \
                 "" \
-                "\e[1mOptions:\e[0m" \
-                "  \e[33m-h, --help\e[0m           Show this help message" \
-                "  \e[33m-n, --newline\e[0m        Print with newline" \
-                "  \e[33m-m, --min-time=MS\e[0m    Min execution time in ms to show %t (default: 0)" \
-                "  \e[33m-s, --success=STR\e[0m    Format for status 0 (default: \"0\")" \
-                "  \e[33m-f, --not-found=STR\e[0m  Format for command not found 127 (default: \"127\")" \
-                "  \e[33m-i, --incorrect=STR\e[0m  Format for incorrect usage 2 (default: \"2\")" \
-                "  \e[33m-e, --error=STR\e[0m      Format for generic error (default: status code)" \
+                "$__mist_h_hdr"Options:"$__mist_h_rst" \
+                "  "$__mist_h_opt"-h, --help"$__mist_h_rst"           Show this help message" \
+                "  "$__mist_h_opt"-n, --newline"$__mist_h_rst"        Print with newline" \
+                "  "$__mist_h_opt"-m, --min-time=MS"$__mist_h_rst"    Min execution time in ms to show %t (default: 0)" \
+                "  "$__mist_h_opt"-s, --success=STR"$__mist_h_rst"    Format for status 0 (default: \"✔\")" \
+                "  "$__mist_h_opt"-f, --not-found=STR"$__mist_h_rst"  Format for command not found 127 (default: \"?\")" \
+                "  "$__mist_h_opt"-i, --incorrect=STR"$__mist_h_rst"  Format for incorrect usage 2 (default: \"✘\")" \
+                "  "$__mist_h_opt"-e, --error=STR"$__mist_h_rst"      Format for generic error (default: \"✘ <status>\")" \
                 "" \
-                "\e[1mFormat Specifiers:\e[0m" \
-                "  \e[32m%s\e[0m  Status string or symbol" \
-                "  \e[32m%c\e[0m  Raw numeric status code" \
-                "  \e[32m%t\e[0m  Formatted command execution time" \
-                "  \e[32m%%\e[0m  Just a %"
+                "$__mist_h_hdr"Format Specifiers:"$__mist_h_rst" \
+                "  "$__mist_h_spec"%s"$__mist_h_rst"  Status string or symbol" \
+                "  "$__mist_h_spec"%c"$__mist_h_rst"  Raw numeric status code" \
+                "  "$__mist_h_spec"%t"$__mist_h_rst"  Formatted command execution time" \
+                "  "$__mist_h_spec"%%"$__mist_h_rst"  Just a %"
             return
         end
 
@@ -80,21 +183,21 @@ if status is-interactive
 
         set -l output
         if test -n "$argv"
-            set output $argv
+            set output "$argv"
         else
             set output "%s %t"
         end
 
-        set output (string replace -ra -- "(?<!%)%s" "$status_str" $output)
-        set output (string replace -ra -- "(?<!%)%c" "$last_status" $output)
-        set output (string replace -ra -- "(?<!%)%t" "$time_str" $output)
-        set output (string replace -ra -- '%(%+)' '$1' $output)
+        set output (string replace -ra -- '(?<!%)%s' "$status_str" "$output")
+        set output (string replace -ra -- '(?<!%)%c' "$last_status" "$output")
+        set output (string replace -ra -- '(?<!%)%t' "$time_str" "$output")
+        set output (string replace -ra -- '%%' '%' "$output")
 
-        set output (string trim -- "$output")
-
-        set -q _flag_n
-        and printf "%b\n" "$output"
-        or printf "%b" "$output"
+        if set -q _flag_n
+            printf "%b\n" "$output"
+        else
+            printf "%b" "$output"
+        end
     end
 
     function mist_date
@@ -104,19 +207,19 @@ if status is-interactive
 
         if set -q _flag_h
             printf "%b\n" \
-                "Usage: \e[1;33mmist_date\e[0m [OPTIONS] [FORMAT]" \
+                "Usage: "$__mist_h_cmd"mist_date"$__mist_h_rst" [OPTIONS] [FORMAT]" \
                 "" \
-                "\e[1mOptions:\e[0m" \
-                "  \e[33m-h, --help\e[0m     Show this help message" \
-                "  \e[33m-n, --newline\e[0m  Print with newline" \
+                "$__mist_h_hdr"Options:"$__mist_h_rst" \
+                "  "$__mist_h_opt"-h, --help"$__mist_h_rst"     Show this help message" \
+                "  "$__mist_h_opt"-n, --newline"$__mist_h_rst"  Print with newline" \
                 "" \
-                "\e[1mFormat Specifiers:\e[0m" \
-                "  \e[32m%d\e[0m  Day (01-31)    \e[32m%H\e[0m  Hour (24h)" \
-                "  \e[32m%w\e[0m  Weekday (Sun)  \e[32m%H\e[0m  Hour (12h)" \
-                "  \e[32m%M\e[0m  Month (jan)    \e[32m%I\e[0m  AM/PM" \
-                "  \e[32m%Y\e[0m  Full Year      \e[32m%m\e[0m  Minute " \
-                "  \e[32m%Y\e[0m  Short Year     \e[32m%s\e[0m  Second" \
-                "  \e[32m%%\e[0m  Just a %"
+                "$__mist_h_hdr"Format Specifiers:"$__mist_h_rst" \
+                "  "$__mist_h_spec"%d"$__mist_h_rst"  Day (01-31)    "$__mist_h_spec"%H"$__mist_h_rst"  Hour (24h)" \
+                "  "$__mist_h_spec"%w"$__mist_h_rst"  Weekday (Sun)  "$__mist_h_spec"%h"$__mist_h_rst"  Hour (12h)" \
+                "  "$__mist_h_spec"%M"$__mist_h_rst"  Month (Jan)    "$__mist_h_spec"%I"$__mist_h_rst"  AM/PM" \
+                "  "$__mist_h_spec"%Y"$__mist_h_rst"  Full Year      "$__mist_h_spec"%m"$__mist_h_rst"  Minute" \
+                "  "$__mist_h_spec"%y"$__mist_h_rst"  Short Year     "$__mist_h_spec"%s"$__mist_h_rst"  Second" \
+                "  "$__mist_h_spec"%%"$__mist_h_rst"  Just a %"
             return
         end
 
@@ -159,7 +262,9 @@ if status is-interactive
                     set val (printf "%02d" $hour)
                 case h
                     set -l hour (math -s 0 $local_ts / 3600 % 24 % 12)
-                    set val (printf "%02d" (math "$hour % 12"))
+                    test $hour -eq 0
+                    and set hour 12
+                    set val (printf "%02d" $hour)
                 case I
                     set -l hour (math -s 0 $local_ts / 3600 % 24)
                     test $hour -ge 12
@@ -183,29 +288,34 @@ if status is-interactive
     end
 
     function mist_line
-        set -l options h/help p/pad= s/size= a/aling= n/newline
+        set -l options h/help p/pad= s/size= a/align= n/newline
         argparse $options -- $argv
         or return
 
         if set -q _flag_h
+            set -l c $__mist_h_cmd
+            set -l o $__mist_h_opt
+            set -l s $__mist_h_spec
+            set -l hd $__mist_h_hdr
+            set -l r $__mist_h_rst
             printf "%b\n" \
-                "Usage: \e[1;33mmist_line\e[0m [OPTIONS] [CHAR]" \
+                "Usage: $c""mist_line$r [OPTIONS] [CHAR]" \
                 "" \
                 "Prints a decorative line using the given character" \
                 "and returns to the start of the line, allowing overwriting" \
-                "OBS: Line wrap may cause visual glitches" \
+                "Note: Line wrap may cause visual glitches" \
                 "" \
-                "\e[1mOptions:\e[0m" \
-                "  \e[33m-h\e[0m, \e[33m--help\e[0m     Show this help message and exit" \
-                "  \e[33m-p\e[0m, \e[33m--pad\e[0m      Space between characters (default: 0)" \
-                "  \e[33m-s\e[0m, \e[33m--size\e[0m     Screen relative size in % (1-100, default: 100)" \
-                "  \e[33m-a\e[0m, \e[33m--align\e[0m    Alignment: \e[36ml/left\e[0m, \e[36mc/center\e[0m, \e[36mr/right\e[0m" \
-                "  \e[33m-n\e[0m, \e[33m--newline\e[0m  Print newline instead of returning to first column" \
+                "$hd""Options:$r" \
+                "  $o""-h, --help$r     Show this help message and exit" \
+                "  $o""-p, --pad$r      Space between characters (default: 0)" \
+                "  $o""-s, --size$r     Screen relative size in % (1-100, default: 100)" \
+                "  $o""-a, --align$r    Alignment: $s""l/left$r, $s""c/center$r, $s""r/right$r" \
+                "  $o""-n, --newline$r  Print newline instead of returning to first column" \
                 "" \
-                "\e[1mExample:\e[0m" \
-                "  \e[32m\$\e[0m mist_line -p 1 -a right -s 50 -" \
-                "  \e[32m\$\e[0m other things..." \
-                "\e[1mOutput:\e[0m"
+                "$hd""Example:$r" \
+                "  $s""\$$r mist_line -p 1 -a right -s 50 -" \
+                "  $s""\$$r other things..." \
+                "$hd""Output:$r"
             set_color cyan
             mist_line -p 1 -a right -s 50 -
             set_color brmagenta
@@ -241,14 +351,14 @@ if status is-interactive
         set -f padstr (string repeat -n $pad -- ' ')
         set -f finaline (string join "$padstr" -- $linebuff)
 
-        set -f aling
+        set -f align
         set -q _flag_a
-        and set aling $_flag_a
-        or set aling left
+        and set align $_flag_a
+        or set align left
 
         printf "\e[s"
 
-        switch (string sub -l 1 -- $aling)
+        switch (string sub -l 1 -- $align)
             case c
                 set -l linesize (string length -- "$finaline")
                 set -l start (math -s0 -- \($COLUMNS - $linesize\) / 2)
@@ -260,7 +370,7 @@ if status is-interactive
             case l
                 printf "\e[0G"
             case '*'
-                echo Unknow aling: "$aling"
+                echo Unknown align: "$align"
                 return
         end
 
