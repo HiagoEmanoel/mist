@@ -3,6 +3,7 @@ if status is-interactive
     set -e __mist_clock_cache __mist_timezone
 
     function __mist_resolve_color
+        set -l seq
         set -l args (string replace -ra -- '-f|--foreground' '' $argv | string collect | string replace -ra -- '-b\s*|--background=' 'bg-')
         for arg in $args
             switch $arg
@@ -87,7 +88,7 @@ if status is-interactive
                     if test (count $parts) = 3
                         set -l red (math 0x$parts[1])
                         set -l green (math 0x$parts[2])
-                        set -l blur (math 0x$parts[3])
+                        set -l blue (math 0x$parts[3])
                         set -a seq '38;2' $red $green $blue
                     end
             end
@@ -112,22 +113,22 @@ if status is-interactive
 
         if set -q _flag_h
             printf "%b\n" \
-                "Usage: "$__mist_h_cmd"mist_info"$__mist_h_rst" [OPTIONS] [FORMAT]" \
+                "Usage: $__mist_h_cmd""mist_info$__mist_h_rst [OPTIONS] [FORMAT]" \
                 "" \
-                "$__mist_h_hdr"Options:"$__mist_h_rst" \
-                "  "$__mist_h_opt"-h, --help"$__mist_h_rst"           Show this help message" \
-                "  "$__mist_h_opt"-n, --newline"$__mist_h_rst"        Print with newline" \
-                "  "$__mist_h_opt"-m, --min-time=MS"$__mist_h_rst"    Min execution time in ms to show %t (default: 0)" \
-                "  "$__mist_h_opt"-s, --success=STR"$__mist_h_rst"    Format for status 0 (default: \"✔\")" \
-                "  "$__mist_h_opt"-f, --not-found=STR"$__mist_h_rst"  Format for command not found 127 (default: \"?\")" \
-                "  "$__mist_h_opt"-i, --incorrect=STR"$__mist_h_rst"  Format for incorrect usage 2 (default: \"✘\")" \
-                "  "$__mist_h_opt"-e, --error=STR"$__mist_h_rst"      Format for generic error (default: \"✘ <status>\")" \
+                "$__mist_h_hdr""Options:$__mist_h_rst" \
+                "  $__mist_h_opt-h, --help$__mist_h_rst           Show this help message" \
+                "  $__mist_h_opt-n, --newline$__mist_h_rst        Print with newline" \
+                "  $__mist_h_opt-m, --min-time=MS$__mist_h_rst    Min execution time in ms to show %t (default: 0)" \
+                "  $__mist_h_opt-s, --success=STR$__mist_h_rst    Format for status 0 (default: \"✔\")" \
+                "  $__mist_h_opt-f, --not-found=STR$__mist_h_rst  Format for command not found 127 (default: \"?\")" \
+                "  $__mist_h_opt-i, --incorrect=STR$__mist_h_rst  Format for incorrect usage 2 (default: \"✘\")" \
+                "  $__mist_h_opt-e, --error=STR$__mist_h_rst      Format for generic error (default: \"✘ <status>\")" \
                 "" \
-                "$__mist_h_hdr"Format Specifiers:"$__mist_h_rst" \
-                "  "$__mist_h_spec"%s"$__mist_h_rst"  Status string or symbol" \
-                "  "$__mist_h_spec"%c"$__mist_h_rst"  Raw numeric status code" \
-                "  "$__mist_h_spec"%t"$__mist_h_rst"  Formatted command execution time" \
-                "  "$__mist_h_spec"%%"$__mist_h_rst"  Just a %"
+                "$__mist_h_hdr""Format Specifiers:$__mist_h_rst" \
+                "  $__mist_h_spec%s$__mist_h_rst  Status string or symbol" \
+                "  $__mist_h_spec%c$__mist_h_rst  Raw numeric status code" \
+                "  $__mist_h_spec%t$__mist_h_rst  Formatted command execution time" \
+                "  $__mist_h_spec%%$__mist_h_rst  Just a %"
             return
         end
 
@@ -207,19 +208,19 @@ if status is-interactive
 
         if set -q _flag_h
             printf "%b\n" \
-                "Usage: "$__mist_h_cmd"mist_date"$__mist_h_rst" [OPTIONS] [FORMAT]" \
+                "Usage: $__mist_h_cmd""mist_date$__mist_h_rst [OPTIONS] [FORMAT]" \
                 "" \
-                "$__mist_h_hdr"Options:"$__mist_h_rst" \
-                "  "$__mist_h_opt"-h, --help"$__mist_h_rst"     Show this help message" \
-                "  "$__mist_h_opt"-n, --newline"$__mist_h_rst"  Print with newline" \
+                "$__mist_h_hdr""Options:$__mist_h_rst" \
+                "  $__mist_h_opt-h, --help$__mist_h_rst     Show this help message" \
+                "  $__mist_h_opt-n, --newline$__mist_h_rst  Print with newline" \
                 "" \
-                "$__mist_h_hdr"Format Specifiers:"$__mist_h_rst" \
-                "  "$__mist_h_spec"%d"$__mist_h_rst"  Day (01-31)    "$__mist_h_spec"%H"$__mist_h_rst"  Hour (24h)" \
-                "  "$__mist_h_spec"%w"$__mist_h_rst"  Weekday (Sun)  "$__mist_h_spec"%h"$__mist_h_rst"  Hour (12h)" \
-                "  "$__mist_h_spec"%M"$__mist_h_rst"  Month (Jan)    "$__mist_h_spec"%I"$__mist_h_rst"  AM/PM" \
-                "  "$__mist_h_spec"%Y"$__mist_h_rst"  Full Year      "$__mist_h_spec"%m"$__mist_h_rst"  Minute" \
-                "  "$__mist_h_spec"%y"$__mist_h_rst"  Short Year     "$__mist_h_spec"%s"$__mist_h_rst"  Second" \
-                "  "$__mist_h_spec"%%"$__mist_h_rst"  Just a %"
+                "$__mist_h_hdr""Format Specifiers:$__mist_h_rst" \
+                "  $__mist_h_spec%d$__mist_h_rst  Day (01-31)    $__mist_h_spec%H$__mist_h_rst  Hour (24h)" \
+                "  $__mist_h_spec%w$__mist_h_rst  Weekday (Sun)  $__mist_h_spec%h$__mist_h_rst  Hour (12h)" \
+                "  $__mist_h_spec%M$__mist_h_rst  Month (Jan)    $__mist_h_spec%I$__mist_h_rst  AM/PM" \
+                "  $__mist_h_spec%Y$__mist_h_rst  Full Year      $__mist_h_spec%m$__mist_h_rst  Minute" \
+                "  $__mist_h_spec%y$__mist_h_rst  Short Year     $__mist_h_spec%s$__mist_h_rst  Second" \
+                "  $__mist_h_spec%%$__mist_h_rst  Just a %"
             return
         end
 
@@ -302,15 +303,15 @@ if status is-interactive
                 "Usage: $c""mist_line$r [OPTIONS] [CHAR]" \
                 "" \
                 "Prints a decorative line using the given character" \
-                "and returns to the start of the line, allowing overwriting" \
+                "and restores the cursor position, allowing overwriting" \
                 "Note: Line wrap may cause visual glitches" \
                 "" \
                 "$hd""Options:$r" \
                 "  $o""-h, --help$r     Show this help message and exit" \
-                "  $o""-p, --pad$r      Space between characters (default: 0)" \
-                "  $o""-s, --size$r     Screen relative size in % (1-100, default: 100)" \
-                "  $o""-a, --align$r    Alignment: $s""l/left$r, $s""c/center$r, $s""r/right$r" \
-                "  $o""-n, --newline$r  Print newline instead of returning to first column" \
+                "  $o""-p, --pad=N$r      Space between characters (default: 0)" \
+                "  $o""-s, --size=PCT$r     Screen relative size in % (1-100, default: 100)" \
+                "  $o""-a, --align=MODE$r    Alignment: $s""l/left$r, $s""c/center$r, $s""r/right$r" \
+                "  $o""-n, --newline$r  Print a newline after drawing the line" \
                 "" \
                 "$hd""Example:$r" \
                 "  $s""\$$r mist_line -p 1 -a right -s 50 -" \
