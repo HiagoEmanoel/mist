@@ -20,7 +20,7 @@
 The install process will only download the files, without setting up anything.
 
 ### Requirements
-* ![Static Badge: Fish 3.2+](https://img.shields.io/badge/FISH%203.2%2B-34C534?style=for-the-badge&logo=fishshell&logoColor=white)
+* ![Static Badge: Fish 4.1+](https://img.shields.io/badge/FISH%204.1%2B-34C534?style=for-the-badge&logo=fishshell&logoColor=white)
 * ![Static Badge: Git 2.17+](https://img.shields.io/badge/GIT%202.17%2B-F03C2E?style=for-the-badge&logo=git&logoColor=white)
 * ![Static Badge: Nerdfont](https://img.shields.io/badge/NERDFONT%20-FFEB3B?style=for-the-badge&logo=awesomelists&logoColor=black)
 
@@ -29,16 +29,18 @@ The install process will only download the files, without setting up anything.
 
   ```fish
   for file in mist-{async,widgets,decors}.fish
-    set -l url https://raw.githubusercontent.com/H-Emanoel/mist/main/$file
-    curl -s $url -o $__fish_config_dir/conf.d/$file
+    set -l url https://raw.githubusercontent.com/HiagoEmanoel/mist/main/$file
+    curl -fsSL $url -o $__fish_config_dir/conf.d/$file
   end
   ```
+
+  When upgrading an older installation, remove `conf.d/mist-git.fish` from your Fish config directory if it is present.
   
 * To uninstall:
 
   ```fish
   rm $__fish_config_dir/conf.d/mist-{async,widgets,decors}.fish
-  set -eU (set -nU | grep __mist_)
+  set -eU (set -nU | string match '__mist_*')
   ```
   
 > [!NOTE]
@@ -55,6 +57,8 @@ The install process will only download the files, without setting up anything.
 | mist_login | Displays the current user, hostname, and distro symbol |
 | mist_pwd | Formats the current working directory path |
 | mist_info | Formats command exit status and execution duration |
+
+`mist_date` loads the calendar and timezone in the background. The clock starts displaying once the first sample arrives.
 
 Most of the commands use `%` based syntax. Example:
 
@@ -84,6 +88,12 @@ printf $parts[3]
 ```
 
 More samples can be found in the [samples folder](https://github.com/HiagoEmanoel/mist/tree/main/samples)
+
+## Tests
+
+```sh
+fish --no-config -i -c 'source tests/regression.fish'
+```
 
 ## License
 MIT
