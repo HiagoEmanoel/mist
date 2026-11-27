@@ -134,6 +134,7 @@ if status is-interactive
     end
 
     function mist_git
+        set -l cache_key (string join . -- (string escape --style=var -- $__mist_git_ref $__mist_git_status $argv))
         set -l options h/help b/branch= c/commit= r/remote= t/tag= d/dirty= s/staging= a/ahead= i/behind= n/newline
         argparse $options -- $argv
         or return
@@ -179,10 +180,7 @@ if status is-interactive
             return
         end
 
-        if test "$__mist_git_prompt_cache[1]" = "$__mist_git_ref$__mist_git_status$argv$argv_opts" -a -n "$__mist_git_prompt_cache[1]"
-            test -z "$__mist_git_wt"
-            and return
-
+        if test -n "$cache_key"; and test "$__mist_git_prompt_cache[1]" = "$cache_key"
             set -l output $__mist_git_prompt_cache[2..]
 
             set -q _flag_n
@@ -229,6 +227,7 @@ if status is-interactive
         end
 
         set -l output_bak $output
+        set -l populated
 
         set -l specifiers (string match -rga -- '(?<!%)%([RrhtabABDS])' $output)
         set specifiers (string match -rga -- '(\w)(?:\s*\1)*' (path sort $specifiers))
@@ -291,21 +290,25 @@ if status is-interactive
                         set val "$staging_indicator"
                     end
             end
-            set output (string replace -ra -- "(?<!%)%$spec" "$val" $output)
+            test -n "$val"; and set -a populated "$spec"
+            set -l replacement (string replace -ra -- '[$\\\\]' '$0$0' "$val")
+            set output (string replace -ra -- "(?<!%)%$spec" "$replacement" $output)
         end
 
-        set -l count 1
-        for block in $output
-            if test "$block" = "$output_bak[$count]"
-                set output[$count] ''
+        set -l populated (string join '' -- $populated)
+        set -l index 1
+        for block in $output_bak
+            if string match -qr '(?<!%)%[RrhtabABDS]' -- "$block"
+                and not string match -qr "(%%|(?<!%)%[$populated%])" -- "$block"
+                set output[$index] ''
             end
-            set count (math $count + 1)
+            set index (math "$index + 1")
         end
 
         set output (string replace -ra -- '(?<!%)%([RrhtabABDS])' '' $output)
         set output (string replace -ra -- '%(%+)' '$1' $output)
 
-        set -g __mist_git_prompt_cache "$ref_data$status_data$argv$argv_opts" $output
+        set -g __mist_git_prompt_cache "$cache_key" $output
 
         set -q _flag_n
         and printf "%b\n" $output
