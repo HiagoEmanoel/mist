@@ -13,7 +13,15 @@ if status is-interactive
         set -g __mist_git_timeout 10
     end
 
-    set -g __mist_git_black_list ls pwd clear history jobs set exit
+    set -g __mist_git_black_list \
+        cd pushd popd dirs pwd ls ll la dir vdir eza exa lsd \
+        cat tac head tail wc nl cut paste fold expand unexpand tr \
+        grep egrep fgrep diff cmp comm strings od hexdump \
+        cksum md5sum sha1sum sha224sum sha256sum sha384sum sha512sum b2sum \
+        basename dirname realpath readlink stat path which whereis type \
+        ps pstree uptime df du free vmstat uname arch id whoami groups logname tty getconf \
+        lsblk lscpu lsusb lspci lsmod lsattr lsof nproc \
+        clear echo printf string math count seq contains test '[' true false set history jobs status exit
 
     function __mist_git_abspath --argument-names base name
         if string match -q '/*' -- "$name"
