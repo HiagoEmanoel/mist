@@ -13,7 +13,7 @@
 ## Features
 * **Async Git Status:** Runs in the background, so your terminal never freezes or slows down
 * **Native Git Reference Processing:** Reads git refs and hashes manually for maximum speed
-* **Instant Multi-Shell Sync:** When your git status changes, it updates across all open tabs immediately
+* **Multi-Shell Sync:** Git status is shared across open tabs after a background refresh
 * **"Make It Yourself":** No locked-in or forced configs. You decide exactly how your prompt looks
 
 ## Installation
@@ -68,7 +68,7 @@ Most of the commands use `%` based syntax. Example:
   mist_git "at %r%C" %A%B
   ```
   
-Strings with only empty specifiers are hidden, so outside a repository or when duration is below the threshold, empty blocks will not print trailing spaces.
+Git format arguments with only empty specifiers are hidden. With `-n`, an empty line preserves each hidden argument's position.
 
 ### Common flags
 
@@ -80,11 +80,11 @@ Example:
 ```fish
 set parts (mist_git -n %R%r %C %A%B)
 set_color brred # For ref symbol and name
-printf $parts[1] 
+printf '%s' "$parts[1]"
 set_color yellow # For dirty/staging symbol
-printf $parts[2]
+printf '%s' "$parts[2]"
 set_color brblack # For ahead/behind indicator
-printf $parts[3]
+printf '%s' "$parts[3]"
 ```
 
 More samples can be found in the [samples folder](https://github.com/HiagoEmanoel/mist/tree/main/samples)

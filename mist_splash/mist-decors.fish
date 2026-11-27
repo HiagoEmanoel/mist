@@ -183,19 +183,20 @@ if status is-interactive
         end
 
         set -l output
-        if test -n "$argv"
-            set output "$argv"
+        if set -q argv[1]
+            set output $argv
         else
             set output "%s %t"
         end
 
-        set output (string replace -ra -- '(?<!%)%s' "$status_str" "$output")
-        set output (string replace -ra -- '(?<!%)%c' "$last_status" "$output")
-        set output (string replace -ra -- '(?<!%)%t' "$time_str" "$output")
-        set output (string replace -ra -- '%%' '%' "$output")
+        set -l replacement (string replace -ra -- '[$\\\\]' '$0$0' "$status_str")
+        set output (string replace -ra -- '(?<!%)%s' "$replacement" $output)
+        set output (string replace -ra -- '(?<!%)%c' "$last_status" $output)
+        set output (string replace -ra -- '(?<!%)%t' "$time_str" $output)
+        set output (string replace -ra -- '%%' '%' $output)
 
         if set -q _flag_n
-            printf "%b\n" "$output"
+            printf "%b\n" $output
         else
             printf "%b" "$output"
         end
@@ -258,8 +259,9 @@ if status is-interactive
         and set -f output $argv
         or set -f output "%w %d/%M/%Y %H:%m:%s"
 
-        set -l now (path mtime -R /proc)
-        test -n "$now"; or return 0
+        set -l mtime (path mtime /proc); or return 0
+        set -l age (path mtime -R /proc); or return 0
+        set -l now (math "$mtime + $age")
         set -l minute (math -s0 "$now / 60")
         if test "$minute" != "$__mist_clock_request[1]"; or test "$TZ" != "$__mist_clock_request[2]"
             __mist_clock_sample "$minute"

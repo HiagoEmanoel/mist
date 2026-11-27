@@ -3,6 +3,8 @@ if status is-interactive
     set -e __mist_pwd_cache __mist_git_ref_date __mist_git_status_cache __mist_login_cache __mist_login_extra
 
     function mist_login
+        set -l cache_key (string join . -- (string escape --style=var -- "$USER" "$hostname" \
+            "$__mist_login_distrosym" "$__mist_login_extra" $argv))
         set -l options h/help n/newline
         argparse $options -- $argv
         or return
@@ -24,7 +26,7 @@ if status is-interactive
             return
         end
 
-        if test "@$argv$argv_opts" = "$__mist_login_cache[1]" -a -n "$__mist_login_cache[2]"
+        if test "$cache_key" = "$__mist_login_cache[1]"
             set -l output $__mist_login_cache[2..]
 
             set -q _flag_n
@@ -46,7 +48,7 @@ if status is-interactive
 
         set output (string replace -ra -- '%(%+)' '$1' $output)
 
-        set -g __mist_login_cache "@$argv$argv_opts" $output
+        set -g __mist_login_cache "$cache_key" $output
 
         set -q _flag_n
         and printf "%b\n" $output
@@ -180,7 +182,8 @@ if status is-interactive
             return
         end
 
-        if test -n "$cache_key"; and test "$__mist_git_prompt_cache[1]" = "$cache_key"
+        set -q __mist_git_ref[3] __mist_git_status[4]; or return 0
+        if test "$__mist_git_prompt_cache[1]" = "$cache_key"
             set -l output $__mist_git_prompt_cache[2..]
 
             set -q _flag_n
@@ -189,124 +192,70 @@ if status is-interactive
             return
         end
 
-        test -z "$__mist_git_ref" -o -z "$__mist_git_status"
-        and return
+        set -l formats $argv
+        set -q formats[1]; or set formats '[%R%r%C]' '%A%B'
 
+        set -l kind "$__mist_git_ref[1]"
+        set -l icons    󰓹
+        set -l custom "$_flag_commit" "$_flag_branch" "$_flag_remote" "$_flag_tag"
+        set -l icon
+        if set -l index (contains -i -- "$kind" commit branch remote tag)
+            set icon "$custom[$index]"
+            test -n "$icon"; or set icon "$icons[$index]"
+        end
+
+        set -l ahead "$__mist_git_status[3]"
+        set -l behind "$__mist_git_status[4]"
+        set -l ahead_icon
+        set -l behind_icon
+        set -l dirty_icon
+        set -l staging_icon
+        if test "$ahead" -gt 0
+            set -q _flag_ahead; and set ahead_icon "$_flag_ahead"; or set ahead_icon ↑
+        end
+        if test "$behind" -gt 0
+            set -q _flag_behind; and set behind_icon "$_flag_behind"; or set behind_icon ↓
+        end
+        if contains -- true $__mist_git_status[1..2]
+            set -q _flag_dirty; and set dirty_icon "$_flag_dirty"; or set dirty_icon +
+        end
+        if test "$__mist_git_status[2]" = true
+            set -q _flag_staging; and set staging_icon "$_flag_staging"; or set staging_icon '*'
+        end
+        set -l change_icon "$dirty_icon"
+        if test "$__mist_git_status[1]" = false; and test "$__mist_git_status[2]" = true
+            set change_icon "$staging_icon"
+        end
+
+        set -l keys %R %r %h %t %a %b %A %B %D %S %C
+        set -l values "$icon" "$__mist_git_ref[2]" "$__mist_git_ref[3]" "$kind" "$ahead" "$behind" \
+            "$ahead_icon" "$behind_icon" "$dirty_icon" "$staging_icon" "$change_icon"
         set -l output
-        if test -n "$argv"
-            set output $argv
-        else
-            set output '[%R%r%C]' '%A%B'
-        end
-
-        set -l ref_data $__mist_git_ref
-        set -l reftype $ref_data[1]
-        set -l refname $ref_data[2]
-        set -l refhash $ref_data[3]
-
-        set -l status_data $__mist_git_status
-        set -l is_dirty $status_data[1]
-        set -l is_staging $status_data[2]
-
-        set -l ahead $status_data[3]
-        if test -z "$ahead"
-            set ahead 0
-        end
-
-        set -l behind $status_data[4]
-        if test -z "$behind"
-            set behind 0
-        end
-
-        if string match -rq '(?<!%)%C' $output
-            set -f choiced_ind
-            test "$is_dirty" = false -a "$is_staging" = true
-            and set choiced_ind '%S'
-            or set choiced_ind '%D'
-            set output (string replace -ra -- '(?<!%)%C' "$choiced_ind" $output)
-        end
-
-        set -l output_bak $output
-        set -l populated
-
-        set -l specifiers (string match -rga -- '(?<!%)%([RrhtabABDS])' $output)
-        set specifiers (string match -rga -- '(\w)(?:\s*\1)*' (path sort $specifiers))
-        for spec in $specifiers
-            set -f val ""
-            switch $spec
-                case R
-                    set -l charset_default    󰓹
-                    set -l input_charset "$_flag_commit" "$_flag_branch" "$_flag_remote" "$_flag_tag"
-
-                    set -l refchar
-                    set -l char_index (contains -i -- $reftype commit branch remote tag)
-
-                    if test -n "$input_charset[$char_index]"
-                        set refchar $input_charset[$char_index]
-                    else
-                        set refchar $charset_default[$char_index]
-                    end
-                    set val "$refchar"
-                case r
-                    set val "$refname"
-                case h
-                    set val "$refhash"
-                case t
-                    set val "$reftype"
-                case a
-                    set val "$ahead"
-                case b
-                    set val "$behind"
-                case A
-                    set -f ahead_ind
-                    if test $ahead -gt 0
-                        set -q _flag_ahead
-                        and set ahead_ind $_flag_ahead
-                        or set ahead_ind '↑'
-                        set val "$ahead_ind"
-                    end
-                case B
-                    set -f behind_ind
-                    if test $behind -gt 0
-                        set -q _flag_behind
-                        and set behind_ind $_flag_behind
-                        or set behind_ind '↓'
-                        set val "$behind_ind"
-                    end
-                case D
-                    if test "$is_dirty" = true -o "$is_staging" = true
-                        set -f dirty_indicator
-                        set -q _flag_dirty
-                        and set dirty_indicator $_flag_dirty
-                        or set dirty_indicator '+'
-                        set val "$dirty_indicator"
-                    end
-                case S
-                    if test "$is_staging" = true
-                        set -f staging_indicator
-                        set -q _flag_staging
-                        and set staging_indicator $_flag_staging
-                        or set staging_indicator '*'
-                        set val "$staging_indicator"
-                    end
+        for format in $formats
+            set -l tokens (string replace -ra -- '%%|%[RrhtabABDSC]|[^%]+|%' '$0\x00' "$format" | string split0)
+            # string replace adds a final newline after the NUL-delimited tokens.
+            set -e tokens[-1]
+            set -l rendered
+            set -l has_field
+            set -l has_value
+            for token in $tokens
+                if test "$token" = %%
+                    set rendered "$rendered%"
+                    set has_value 1
+                else if set -l index (contains -i -- "$token" $keys)
+                    set -l value "$values[$index]"
+                    set rendered "$rendered$value"
+                    set has_field 1
+                    test -n "$value"; and set has_value 1
+                else
+                    set rendered "$rendered$token"
+                end
             end
-            test -n "$val"; and set -a populated "$spec"
-            set -l replacement (string replace -ra -- '[$\\\\]' '$0$0' "$val")
-            set output (string replace -ra -- "(?<!%)%$spec" "$replacement" $output)
-        end
-
-        set -l populated (string join '' -- $populated)
-        set -l index 1
-        for block in $output_bak
-            if string match -qr '(?<!%)%[RrhtabABDS]' -- "$block"
-                and not string match -qr "(%%|(?<!%)%[$populated%])" -- "$block"
-                set output[$index] ''
+            if set -q has_field[1]; and not set -q has_value[1]
+                set rendered ''
             end
-            set index (math "$index + 1")
+            set -a output "$rendered"
         end
-
-        set output (string replace -ra -- '(?<!%)%([RrhtabABDS])' '' $output)
-        set output (string replace -ra -- '%(%+)' '$1' $output)
 
         set -g __mist_git_prompt_cache "$cache_key" $output
 
@@ -316,6 +265,7 @@ if status is-interactive
     end
 
     function mist_pwd
+        set -l cache_key (string join . -- (string escape --style=var -- "$PWD" "$HOME" $argv))
         set -l options h/help H/homesym= F/foldersym= s/separator= T/no-tilde m/max-size= p/fish-parent n/newline
         argparse $options -- $argv
         or return
@@ -350,7 +300,7 @@ if status is-interactive
             return
         end
 
-        if test "$__mist_pwd_cache[1]" = "$PWD$argv$argv_opts" -a -n "$__mist_pwd_cache"
+        if test "$cache_key" = "$__mist_pwd_cache[1]"
             set -l output $__mist_pwd_cache[2..]
 
             set -q _flag_n
@@ -487,7 +437,7 @@ if status is-interactive
         set output (string replace -a -- "%d" "$dirname" $output)
         set output (string replace -a -- "%t" "$tilde" $output)
 
-        set -g __mist_pwd_cache "$PWD$argv$argv_opts" $output
+        set -g __mist_pwd_cache "$cache_key" $output
 
         set -q _flag_n
         and printf "%b\n" $output

@@ -2,13 +2,7 @@
 if status is-interactive
     # Capture last command status and duration via Fish postexec event
     function __mist_info_trigger_postexec --on-event fish_postexec
-        set -l last_status $status
-        set -l cmd_duration $CMD_DURATION
-
-        test -z "$cmd_duration"
-        and set cmd_duration 0
-
-        set -g __mist_info_data $last_status $cmd_duration
+        set -g __mist_info_data $status $CMD_DURATION
     end
 
     set -eg __mist_git_wt __mist_git_dir __mist_git_common __mist_git_key __mist_git_ref \
@@ -19,22 +13,7 @@ if status is-interactive
         set -g __mist_git_timeout 10
     end
 
-    # Commands that never trigger a git status refresh
-    set -g __mist_git_black_list \
-        ls ll la pwd dir vdir du df string ps pstree kill \
-        cat less more tail head bat glow peek fastfetch \
-        find fd locate which whereis type grep ripgrep rg \
-        whoami groups id uptime free top htop btm neofetch \
-        history clear exit jobs fg bg alias export set math \
-        apt pacman dnf pip npm rsync unzip tar zip 7z xdg-open \
-        "[" _ and argparse begin break builtin case command \
-        continue else end eval exec for function if not \
-        or read return status switch test time while
-
-    set -g __mist_git_subcmd_black_list \
-        log reflog shortlog show-branch help status diff show \
-        ls-files ls-tree count-objects grep annotate blame \
-        verify-pack config rev-parse list
+    set -g __mist_git_black_list ls pwd clear history jobs set exit
 
     function __mist_git_abspath --argument-names base name
         if string match -q '/*' -- "$name"
@@ -203,8 +182,7 @@ if status is-interactive
 
     function __mist_git_emitter
         set -q __mist_git_ref[3]; and test -n "$__mist_git_wt"; or return 0
-        set -l now (path mtime -R /proc)
-        test -n "$now"; or return
+        set -l now (path mtime -R /proc); or return 0
 
         if set -q __mist_git_request[1]
             set -l pending_lock "$__mist_git_request[1]"
@@ -219,7 +197,6 @@ if status is-interactive
 
         set -l lock "__mist_git_lock_v2_"(string escape --style=var -- "$__mist_git_key")
         if set -q $lock; and test (math "$now - "$$lock[1][2]) -lt "$__mist_git_timeout"
-            set -eg __mist_git_request
             set -g __mist_git_waiting "$__mist_git_key"
             return
         end
@@ -283,7 +260,7 @@ if status is-interactive
         set -q __mist_git_key; or return
         if __mist_git_refresh; or __mist_git_restore
             commandline -f repaint
-            if test "$__mist_git_waiting" = "$__mist_git_key"; and test -n "$__mist_git_key"
+            if test "$__mist_git_waiting" = "$__mist_git_key"
                 __mist_git_emitter
             end
         end
@@ -325,12 +302,9 @@ if status is-interactive
             return
         end
 
-        if not string match -qr '[>;|&\n]' -- "$argv"
-            if contains -- "$args[1]" git g
-                contains -- "$args[2]" $__mist_git_subcmd_black_list; and return
-            else
-                contains -- "$args[1]" $__mist_git_black_list; and return
-            end
+        if contains -- "$args[1]" $__mist_git_black_list
+            and not string match -qr '[>;|&(\n]' -- "$argv"
+            return
         end
         __mist_git_emitter
     end
