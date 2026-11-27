@@ -1,6 +1,6 @@
 # @fish-lsp-disable 4004
 if status is-interactive
-    set -e __mist_clock_cache __mist_timezone
+    set -eg __mist_clock_data __mist_clock_request __mist_clock_tz
 
     function __mist_resolve_color
         set -l seq
@@ -201,6 +201,36 @@ if status is-interactive
         end
     end
 
+    function __mist_clock_sample --argument-names minute
+        set -g __mist_clock_sequence (math "0$__mist_clock_sequence + 1")
+        set -g __mist_clock_request "$minute" "$TZ" "$__mist_clock_sequence"
+        set -l fish (status fish-path)
+        "$fish" --private -c '
+            set -l sample (command date "+%s%n%z%n%d%n%a%n%b%n%y%n%Y")
+            test -d "/proc/$argv[3]"; and set -U $argv[1] "$argv[2]" $sample
+        ' __mist_clock_reply_$fish_pid "$__mist_clock_sequence" "$fish_pid" >/dev/null 2>&1 &
+        disown $last_pid 2>/dev/null
+    end
+
+    function __mist_clock_handler --on-variable __mist_clock_reply_$fish_pid
+        set -l reply "__mist_clock_reply_$fish_pid"
+        set -l sample $$reply
+        set -q sample[1]; or return
+        set -eU "$reply"
+
+        test "$sample[1]" = "$__mist_clock_request[3]"; and set -q sample[8]; or return
+        string match -qr '^[+-][0-9]{4}$' -- "$sample[3]"; or return
+        set -l offset (string match -rg '^([+-])([0-9]{2})([0-9]{2})$' -- "$sample[3]")
+        set -l seconds (math "$offset[1]($offset[2] x 3600 + $offset[3] x 60)")
+        set -g __mist_clock_data "$sample[2]" "$seconds" $sample[4..8]
+        set -g __mist_clock_tz "$__mist_clock_request[2]"
+        commandline -f repaint
+    end
+
+    function __mist_clock_cleaner --on-event fish_exit
+        set -eU __mist_clock_reply_$fish_pid
+    end
+
     function mist_date
         set -l options h/help n/newline
         argparse $options -- $argv
@@ -228,19 +258,19 @@ if status is-interactive
         and set -f output $argv
         or set -f output "%w %d/%M/%Y %H:%m:%s"
 
-        set -f unix_timestamp (math (path mtime -R /proc) + 1)
-
-        if test -z "$__mist_clock_date" -o -z "$__mist_timezone"
-            set -l date_out (string split ' ' (date "+%H %d %a %b %y %Y"))
-
-            set -g __mist_clock_date $date_out[2..]
-
-            set -l hour_now (math -s0 $unix_timestamp / 3600 % 24)
-            set -g __mist_timezone (math \($date_out[1] - $hour_now\) x 3600)
+        set -l now (path mtime -R /proc)
+        test -n "$now"; or return 0
+        set -l minute (math -s0 "$now / 60")
+        if test "$minute" != "$__mist_clock_request[1]"; or test "$TZ" != "$__mist_clock_request[2]"
+            __mist_clock_sample "$minute"
         end
 
-        set -f date $__mist_clock_date
-        set -f local_ts (math $unix_timestamp + $__mist_timezone)
+        set -q __mist_clock_data[7]; and test "$TZ" = "$__mist_clock_tz"; or return 0
+        set -l local_ts (math "$now + $__mist_clock_data[2]")
+        set -l day (math -s0 "$local_ts / 86400")
+        set -l sample_day (math -s0 "($__mist_clock_data[1] + $__mist_clock_data[2]) / 86400")
+        test "$day" = "$sample_day"; or return 0
+        set -l date $__mist_clock_data[3..7]
 
         set -f specifiers (string match -rga -- '(?<!%)%([dwMyYHhIms])' $output)
         set specifiers (string match -rga -- '(\w)(?:\s*\1)*' (path sort $specifiers))
