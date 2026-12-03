@@ -27,13 +27,12 @@ The install process will only download the files, without setting up anything.
 ### Steps
 * Download the files to the config folder:
 
-  ```fish
+```fish
 curl -fSsL \
   --create-dirs \
   --output-dir "$__fish_config_dir/conf.d" \
   -O "https://raw.githubusercontent.com/H-Emanoel/mist/main/mist-"{async,widgets,decors}".fish"
-
-  ```
+```
   
 * To uninstall:
 
