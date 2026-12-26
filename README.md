@@ -53,10 +53,10 @@ The install process will only download the files, without setting up anything.
 | :--- | :--- |
 | mist_date | Formats and displays the current system date and time |
 | mist_git | Formats git status information |
+| mist_info | Formats command exit status and execution duration |
 | mist_line | Draws a horizontal line across the terminal width |
 | mist_login | Displays the current user, hostname, and distro symbol |
 | mist_pwd | Formats the current working directory path |
-| mist_info | Formats command exit status and execution duration |
 
 `mist_date` loads the calendar and timezone in the background. The clock starts displaying once the first sample arrives.
 
@@ -88,12 +88,6 @@ printf '%s' "$parts[3]"
 ```
 
 More samples can be found in the [samples folder](https://github.com/HiagoEmanoel/mist/tree/main/samples)
-
-## Tests
-
-```sh
-fish --no-config -i -c 'source tests/regression.fish'
-```
 
 ## License
 MIT
