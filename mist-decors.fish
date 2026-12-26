@@ -128,12 +128,15 @@ if status is-interactive
                 "  $__mist_h_spec%s$__mist_h_rst  Status string or symbol" \
                 "  $__mist_h_spec%c$__mist_h_rst  Raw numeric status code" \
                 "  $__mist_h_spec%t$__mist_h_rst  Formatted command execution time" \
+                "  $__mist_h_spec%n$__mist_h_rst  Number of fish sessions" \
                 "  $__mist_h_spec%%$__mist_h_rst  Just a %"
+
             return
         end
 
         set -l last_status "$__mist_info_data[1]"
         set -l cmd_duration "$__mist_info_data[2]"
+        set -l sessions_count (count $__mist_shells)
 
         test -z "$last_status"
         and set last_status 0
@@ -193,6 +196,7 @@ if status is-interactive
         set output (string replace -ra -- '(?<!%)%s' "$replacement" $output)
         set output (string replace -ra -- '(?<!%)%c' "$last_status" $output)
         set output (string replace -ra -- '(?<!%)%t' "$time_str" $output)
+        set output (string replace -ra -- '(?<!%)%n' "$sessions_count" $output)
         set output (string replace -ra -- '%%' '%' $output)
 
         if set -q _flag_n

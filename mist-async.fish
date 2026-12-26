@@ -1,4 +1,4 @@
-# @fish-lsp-disable 4004
+# @fish-lsp-disable 4004 2003
 if status is-interactive
     set -g __mist_git_status false false 0 0
     set -q __mist_git_timeout; or set -g __mist_git_timeout 10
@@ -20,72 +20,6 @@ if status is-interactive
         status diff show ls-files ls-tree \
         count-objects grep annotate blame \
         verify-pack config rev-parse list
-
-    function __mist_info_postexec --on-event fish_postexec
-        set -g __mist_info_data $status $CMD_DURATION
-    end
-
-    # Live sessions and orphan GC (batch path filter)
-    function __mist_gc_orphans
-        set -l alive $argv
-
-        for var in (set -nU | string match '__mist_git_reply_*')
-            set -l pid (string replace '__mist_git_reply_' '' -- "$var")
-            contains -- "$pid" $alive; or set -eU "$var"
-        end
-
-        for var in (set -nU | string match '__mist_git_lock_*')
-            set -l data $$var
-            set -l pid (string split -m 1 : -- "$data[1]")[1]
-            contains -- "$pid" $alive; or set -eU "$var"
-        end
-    end
-
-    function __mist_shells_gc
-        set -l candidates
-        for pid in $__mist_shells
-            string match -qr '^[0-9]+$' -- "$pid"; or continue
-            contains -- "$pid" $candidates; and continue
-            set -a candidates "$pid"
-        end
-
-        set -l alive
-        for comm in (path filter /proc/$candidates/comm)
-            if string match -q 'fish*' <"$comm"
-                set -a alive (string match -rg '^/proc/([0-9]+)/comm$' -- "$comm")
-            end
-        end
-
-        printf '%s\n' $alive
-    end
-
-    function __mist_shells_sync --argument-names mode
-        set -l alive (__mist_shells_gc)
-        set -l died 0
-        test (count $alive) -lt (count $__mist_shells); and set died 1
-
-        if test "$mode" = leave
-            set -l idx (contains -i -- "$fish_pid" $alive)
-            test -n "$idx"; and set -e alive[$idx]
-        else
-            contains -- "$fish_pid" $alive; or set -a alive "$fish_pid"
-        end
-
-        if test "$alive" != "$__mist_shells"
-            if set -q alive[1]
-                set -U __mist_shells $alive
-            else
-                set -eU __mist_shells
-            end
-        end
-
-        # Scans for orphans at boot or when a PID has actually died        if test "$died" = 1 -o "$mode" = init
-        __mist_gc_orphans $alive
-    end
-
-    function __mist_shells_watch --on-variable __mist_shells
-        contains -- "$fish_pid" $__mist_shells; or __mist_shells_sync
-    end
 
     function __mist_abspath --argument-names base name
         if string match -q '/*' -- "$name"
@@ -412,9 +346,87 @@ if status is-interactive
         __mist_git_emit
     end
 
+    # --- End of the git block ---
+
+    function __mist_info_postexec --on-event fish_postexec
+        set -g __mist_info_data $status $CMD_DURATION
+    end
+
+    # Live sessions and orphan GC (batch path filter)
+    function __mist_gc_orphans
+        set -l alive $argv
+
+        for var in (set -nU | string match '__mist_git_reply_*')
+            set -l pid (string replace '__mist_git_reply_' '' -- "$var")
+            contains -- "$pid" $alive; or set -eU "$var"
+        end
+
+        for var in (set -nU | string match '__mist_git_lock_*')
+            set -l data $$var
+            set -l pid (string split -m 1 : -- "$data[1]")[1]
+            contains -- "$pid" $alive; or set -eU "$var"
+        end
+    end
+
+    function __mist_shells_gc
+        set -l candidates
+        for pid in (string match -r '^[0-9]+$' -- $__mist_shells)
+            contains -- "$pid" $candidates; and continue
+            set -a candidates "$pid"
+        end
+
+        set -l alive
+        for comm in (path filter /proc/$candidates/comm)
+            if string match -q 'fish*' <"$comm"
+                set -a alive (string match -rg '^/proc/([0-9]+)/comm$' -- "$comm")
+            end
+        end
+
+        printf '%s\n' $alive
+    end
+
+    function __mist_shells_sync --argument-names mode
+        set -l alive (__mist_shells_gc)
+        set -l died false
+        test (count $alive) -lt (count $__mist_shells)
+        and set died true
+
+        if test "$mode" = leave
+            set -l idx (contains -i -- "$fish_pid" $alive)
+            test -n "$idx"; and set -e alive[$idx]
+        else
+            contains -- "$fish_pid" $alive
+            or set -a alive "$fish_pid"
+        end
+
+        if test "$alive" != "$__mist_shells"
+            if set -q alive[1]
+                set -U __mist_shells $alive
+            else
+                set -eU __mist_shells
+            end
+        end
+
+        # Scans for orphans at boot or when a PID has actually died
+        if test "$died" = true -o "$mode" = init
+            __mist_gc_orphans $alive
+        end
+    end
+
+    function __mist_shells_watch --on-variable __mist_shells
+        test "$__mist_is_about_to_exit" = true
+        and return
+
+        if test "$__mist_widget_using_shells" = true
+            contains -- "$fish_pid" $__mist_shells
+            or __mist_shells_sync
+        end
+    end
+
     function __mist_exit_clean --on-event fish_exit
         __mist_git_unlock $__mist_git_req[1..2]
         set -eU "__mist_git_reply_$fish_pid"
+        set -g __mist_is_about_to_exit true
         __mist_shells_sync leave
     end
 
