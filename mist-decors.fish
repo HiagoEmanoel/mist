@@ -98,8 +98,8 @@ if status is-interactive
 
     function __mist_setup_colors
         set -g __mist_h_cmd (__mist_resolve_color $fish_color_command)
-        set -g __mist_h_opt (__mist_resolve_color $fish_color_cwd)
-        set -g __mist_h_spec (__mist_resolve_color $fish_color_cwd_root)
+        set -g __mist_h_opt (__mist_resolve_color $fish_color_keyword)
+        set -g __mist_h_spec (__mist_resolve_color $fish_color_cwd)
         set -g __mist_h_hdr (__mist_resolve_color $fish_color_history_current)
         set -g __mist_h_rst (__mist_resolve_color $fish_color_normal)
     end
@@ -190,6 +190,11 @@ if status is-interactive
             set output $argv
         else
             set output "%s %t"
+        end
+
+        if string match -rq -- '(?<!%)%n' $output
+            test "$__mist_info_widget_using_shells" = true
+            or set -g __mist_info_widget_using_shells true
         end
 
         set -l replacement (string replace -ra -- '[$\\\\]' '$0$0' "$status_str")

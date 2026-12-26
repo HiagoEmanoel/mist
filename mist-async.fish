@@ -417,10 +417,12 @@ if status is-interactive
         test "$__mist_is_about_to_exit" = true
         and return
 
-        if test "$__mist_widget_using_shells" = true
-            contains -- "$fish_pid" $__mist_shells
-            or __mist_shells_sync
+        if test "$__mist_info_widget_using_shells" = true
+            commandline -f repaint
         end
+
+        contains -- "$fish_pid" $__mist_shells
+        or __mist_shells_sync
     end
 
     function __mist_exit_clean --on-event fish_exit
