@@ -314,34 +314,37 @@ end
 __mist_clock_sync
 
 function mist_line
+    set -l raw_argv $argv
+    set -l cache_key (string join . -- (string escape --style=var -- $raw_argv))
+
+    if test "$COLUMNS" = "$__mist_line_cache[1]" -a "$cache_key" = "$__mist_line_cache[2]"
+        printf "%s" "$__mist_line_cache[3]"
+        return
+    end
+
     set -l options h/help p/pad= s/size= a/align= n/newline
     argparse $options -- $argv
     or return
 
     if set -q _flag_h
-        set -l c $__mist_h_cmd
-        set -l o $__mist_h_opt
-        set -l s $__mist_h_spec
-        set -l hd $__mist_h_hdr
-        set -l r $__mist_h_rst
         printf "%b\n" \
-            "Usage: $c""mist_line$r [OPTIONS] [CHAR]" \
+            "Usage: $__mist_h_cmd""mist_line$__mist_h_rst [OPTIONS] [CHAR]" \
             "" \
             "Prints a decorative line using the given character" \
             "and restores the cursor position, allowing overwriting" \
             "Note: Line wrap may cause visual glitches" \
             "" \
-            "$hd""Options:$r" \
-            "  $o""-h, --help$r     Show this help message and exit" \
-            "  $o""-p, --pad=N$r      Space between characters (default: 0)" \
-            "  $o""-s, --size=PCT$r     Screen relative size in % (1-100, default: 100)" \
-            "  $o""-a, --align=MODE$r    Alignment: $s""l/left$r, $s""c/center$r, $s""r/right$r" \
-            "  $o""-n, --newline$r  Print a newline after drawing the line" \
+            "$__mist_h_hdr""Options:$__mist_h_rst" \
+            "  $__mist_h_opt""-h, --help$__mist_h_rst     Show this help message and exit" \
+            "  $__mist_h_opt""-p, --pad=N$__mist_h_rst      Space between characters (default: 0)" \
+            "  $__mist_h_opt""-s, --size=PCT$__mist_h_rst     Screen relative size in % (1-100, default: 100)" \
+            "  $__mist_h_opt""-a, --align=MODE$__mist_h_rst    Alignment: $__mist_h_spec""l/left$__mist_h_rst, $__mist_h_spec""c/center$__mist_h_rst, $__mist_h_spec""r/right$__mist_h_rst" \
+            "  $__mist_h_opt""-n, --newline$__mist_h_rst  Print a newline after drawing the line" \
             "" \
-            "$hd""Example:$r" \
-            "  $s""\$$r mist_line -p 1 -a right -s 50 -" \
-            "  $s""\$$r other things..." \
-            "$hd""Output:$r"
+            "$__mist_h_hdr""Example:$__mist_h_rst" \
+            "  $__mist_h_spec""\$$__mist_h_rst mist_line -p 1 -a right -s 50 -" \
+            "  $__mist_h_spec""\$$__mist_h_rst other things..." \
+            "$__mist_h_hdr""Output:$__mist_h_rst"
         set_color cyan
         mist_line -p 1 -a right -s 50 -
         set_color brmagenta
@@ -382,27 +385,27 @@ function mist_line
     and set align $_flag_a
     or set align left
 
-    printf "\e[s"
-
+    set -l pos
     switch (string sub -l 1 -- $align)
         case c
             set -l linesize (string length -- "$finaline")
             set -l start (math -s0 -- \($COLUMNS - $linesize\) / 2)
-            printf "\e[%dG" $start
+            set pos (printf "\e[%dG" $start)
         case r
             set -l linesize (string length -- "$finaline")
             set -l start (math -s0 \($COLUMNS - $linesize\))
-            printf "\e[%dG" $start
+            set pos (printf "\e[%dG" $start)
         case l
-            printf "\e[0G"
+            set pos (printf "\e[0G")
         case '*'
             echo Unknown align: "$align"
             return
     end
 
-    printf "%s\r\e[u" $finaline
+    set -l rendered (printf "\e[s%s%s\r\e[u" "$pos" "$finaline")
+    set -q _flag_n
+    and set rendered "$rendered"\n
 
-    if set -q _flag_n
-        printf "\n"
-    end
+    set -g __mist_line_cache "$COLUMNS" "$cache_key" "$rendered"
+    printf "%s" "$rendered"
 end
