@@ -1,6 +1,5 @@
 # @fish-lsp-disable 4004
 status is-interactive || exit
-set -eg __mist_clock_data __mist_clock_request __mist_clock_tz
 
 function __mist_resolve_color
     set -l seq
@@ -203,34 +202,20 @@ function mist_info
     end
 end
 
-function __mist_clock_sample --argument-names minute
-    set -g __mist_clock_sequence (math "0$__mist_clock_sequence + 1")
-    set -g __mist_clock_request "$minute" "$TZ" "$__mist_clock_sequence"
-    set -l fish (status fish-path)
-    "$fish" --private -c '
-            set -l sample (command date "+%s%n%z%n%d%n%a%n%b%n%y%n%Y")
-            test -d "/proc/$argv[3]"; and set -U $argv[1] "$argv[2]" $sample
-        ' __mist_clock_reply_$fish_pid "$__mist_clock_sequence" "$fish_pid" >/dev/null 2>&1 &
-    disown $last_pid 2>/dev/null
-end
+set -eg __mist_clock_data __mist_clock_tz
 
-function __mist_clock_handler --on-variable __mist_clock_reply_$fish_pid
-    set -l reply "__mist_clock_reply_$fish_pid"
-    set -l sample $$reply
-    set -q sample[1]; or return
-    set -eU "$reply"
+function __mist_clock_sync
+    set -l sample (command date "+%s%n%z%n%d%n%a%n%b%n%y%n%Y")
+    set -q sample[7]; or return 1
+    string match -qr '^[+-][0-9]{4}$' -- "$sample[2]"; or return 1
 
-    test "$sample[1]" = "$__mist_clock_request[3]"; and set -q sample[8]; or return
-    string match -qr '^[+-][0-9]{4}$' -- "$sample[3]"; or return
-    set -l offset (string match -rg '^([+-])([0-9]{2})([0-9]{2})$' -- "$sample[3]")
+    set -l offset (string match -rg '^([+-])([0-9]{2})([0-9]{2})$' -- "$sample[2]")
     set -l seconds (math "$offset[1]($offset[2] x 3600 + $offset[3] x 60)")
-    set -g __mist_clock_data "$sample[2]" "$seconds" $sample[4..8]
-    set -g __mist_clock_tz "$__mist_clock_request[2]"
-    commandline -f repaint
-end
+    set -l day (math -s0 "($sample[1] + $seconds) / 86400")
 
-function __mist_clock_cleaner --on-event fish_exit
-    set -eU __mist_clock_reply_$fish_pid
+    # [1]=day_index  [2]=tz_seconds  [3..7]=%d %a %b %y %Y
+    set -g __mist_clock_data "$day" "$seconds" $sample[3..7]
+    set -g __mist_clock_tz "$TZ"
 end
 
 function mist_date
@@ -263,16 +248,21 @@ function mist_date
     set -l mtime (path mtime /proc); or return 0
     set -l age (path mtime -R /proc); or return 0
     set -l now (math "$mtime + $age")
-    set -l minute (math -s0 "$now / 60")
-    if test "$minute" != "$__mist_clock_request[1]"; or test "$TZ" != "$__mist_clock_request[2]"
-        __mist_clock_sample "$minute"
+
+    # Ressincroniza se ainda não foi inicializado ou se $TZ mudou
+    if not set -q __mist_clock_data[7]; or test "$TZ" != "$__mist_clock_tz"
+        __mist_clock_sync; or return 0
     end
 
-    set -q __mist_clock_data[7]; and test "$TZ" = "$__mist_clock_tz"; or return 0
     set -l local_ts (math "$now + $__mist_clock_data[2]")
     set -l day (math -s0 "$local_ts / 86400")
-    set -l sample_day (math -s0 "($__mist_clock_data[1] + $__mist_clock_data[2]) / 86400")
-    test "$day" = "$sample_day"; or return 0
+
+    # Ressincroniza na virada de dia local (meses 28/29/30/31, bissexto, DST)
+    if test "$day" != "$__mist_clock_data[1]"
+        __mist_clock_sync; or return 0
+        set local_ts (math "$now + $__mist_clock_data[2]")
+    end
+
     set -l date $__mist_clock_data[3..7]
 
     set -f specifiers (string match -rga -- '(?<!%)%([dwMyYHhIms])' $output)
@@ -320,6 +310,8 @@ function mist_date
     and printf "%b\n" $output
     or printf "%b" "$output"
 end
+
+__mist_clock_sync
 
 function mist_line
     set -l options h/help p/pad= s/size= a/align= n/newline
